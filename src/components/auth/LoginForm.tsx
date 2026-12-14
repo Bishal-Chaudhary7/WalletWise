@@ -4,9 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import axios from "axios";
+
+import api from "@/lib/axios";
+
 import { BiLock, BiWallet } from "react-icons/bi";
-import { BsArrowRight, BsEye, BsMailbox } from "react-icons/bs";
+import { BsArrowRight, BsEye } from "react-icons/bs";
 import { FiEyeOff } from "react-icons/fi";
+import { MdOutlineEmail } from "react-icons/md";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -19,11 +24,14 @@ export default function LoginForm() {
     password: "",
     rememberMe: false,
   });
+
   const [currentYear, setCurrentYear] = useState<number | null>(null);
 
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
   }, []);
+
+  // Handle input changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, checked, type } = e.target;
 
@@ -33,10 +41,11 @@ export default function LoginForm() {
     }));
   };
 
+  // Handle login
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!formData.email || !formData.password) {
+    if (!formData.email.trim() || !formData.password) {
       toast.error("Please fill in all fields");
       return;
     }
@@ -44,28 +53,29 @@ export default function LoginForm() {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
+      const response = await api.post("/auth/login", {
+        email: formData.email.trim(),
+        password: formData.password,
+        rememberMe: formData.rememberMe,
       });
 
-      const data = await response.json();
+      const data = response.data;
 
-      if (!response.ok) {
-        throw new Error(data.message || "Login failed");
-      }
+      toast.success(data.message || "Login successful!");
 
-      toast.success("Login successful!");
-
-      router.push("/dashboard");
+      router.replace("/dashboard");
       router.refresh();
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Something went wrong",
-      );
+      let message = "Something went wrong";
+
+      if (axios.isAxiosError(error)) {
+        message =
+          error.response?.data?.message || "Unable to login. Please try again.";
+      } else if (error instanceof Error) {
+        message = error.message;
+      }
+
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -114,7 +124,7 @@ export default function LoginForm() {
         </div>
 
         <p className="text-sm text-slate-500">
-          © {new Date().getFullYear()} FinSplit. All rights reserved.
+          © {currentYear ?? "2026"} WalletWise. All rights reserved.
         </p>
       </div>
 
@@ -131,7 +141,7 @@ export default function LoginForm() {
             </div>
 
             <span className="text-2xl font-bold text-slate-900">
-              Fin<span className="text-blue-600">Split</span>
+              Wallet<span className="text-blue-600">Wise</span>
             </span>
           </Link>
 
@@ -147,11 +157,11 @@ export default function LoginForm() {
             {/* Email */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
-                Email Address
+                Email
               </label>
 
               <div className="relative">
-                <BsMailbox
+                <MdOutlineEmail
                   size={19}
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                 />
@@ -238,7 +248,7 @@ export default function LoginForm() {
 
           <div className="my-8 flex items-center gap-4">
             <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-sm text-slate-400">New to FinSplit?</span>
+            <span className="text-sm text-slate-400">New to WalletWise?</span>
             <div className="h-px flex-1 bg-slate-200" />
           </div>
 

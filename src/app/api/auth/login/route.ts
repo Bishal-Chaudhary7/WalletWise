@@ -59,7 +59,7 @@ export const POST = async (request: Request) => {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid email or password",
+          message: "Invalid Credentials",
         },
         { status: 401 },
       );
@@ -72,7 +72,7 @@ export const POST = async (request: Request) => {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid email or password",
+          message: "Invalid Credentials",
         },
         { status: 401 },
       );

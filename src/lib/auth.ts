@@ -7,7 +7,7 @@ if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is not configured");
 }
 
-const COOKIE_NAME = "finsplit_token";
+const COOKIE_NAME = "walletwise_token";
 
 interface TokenPayload {
   userId: string;

@@ -1,7 +1,5 @@
-import Image from "next/image";
+import RegisterForm from "@/components/auth/RegisterForm";
 
-export default function Home() {
-  return (
-   <div>This is wallet wise</div>
-  );
+export default function RegisterPage() {
+  return <RegisterForm />;
 }
