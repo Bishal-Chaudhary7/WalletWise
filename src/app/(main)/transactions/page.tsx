@@ -4,24 +4,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  FiArrowDownLeft,
-  FiArrowUpRight,
-  FiCalendar,
-  FiChevronDown,
-  FiChevronLeft,
-  FiChevronRight,
   FiCreditCard,
   FiEdit2,
   FiEye,
   FiFilter,
   FiPlus,
-  FiRefreshCw,
   FiSearch,
   FiTrash2,
   FiX,
 } from "react-icons/fi";
 
 import api from "@/lib/axios";
+import Pagination from "@/components/common/Pagination";
 
 type TransactionType = "income" | "expense";
 
@@ -32,19 +26,18 @@ interface Transaction {
   description?: string;
   amount: number;
   type: TransactionType;
-  category?:
+  categoryId?:
     | string
     | {
         _id?: string;
         name?: string;
+        type?: TransactionType;
       };
   date: string;
   paymentMethod?: string;
   notes?: string;
   createdAt?: string;
 }
-
-const PAGE_SIZE = 8;
 
 const currency = (amount: number) =>
   new Intl.NumberFormat("en-NP", {
@@ -63,9 +56,10 @@ const formatDate = (date: string) =>
 const getId = (transaction: Transaction) =>
   transaction._id || transaction.id || "";
 
-const getCategory = (category: Transaction["category"]) => {
-  if (typeof category === "string") return category;
-  return category?.name || "Uncategorized";
+const getCategory = (categoryId: Transaction["categoryId"]) => {
+  if (typeof categoryId === "string") return categoryId;
+
+  return categoryId?.name || "Uncategorized";
 };
 
 const getErrorMessage = (error: unknown) => {
@@ -90,6 +84,10 @@ export default function TransactionsPage() {
   const router = useRouter();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [paginatedTransactions, setPaginatedTransactions] = useState<
+    Transaction[]
+  >([]);
+
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -102,16 +100,12 @@ export default function TransactionsPage() {
   const [sortBy, setSortBy] = useState("newest");
   const [showFilters, setShowFilters] = useState(false);
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Fetch transactions
+  // Fetch Transactions
   const fetchTransactions = async () => {
     try {
       setLoading(true);
 
       const response = await api.get("/transactions");
-
       const result = response.data;
 
       const records = Array.isArray(result)
@@ -137,17 +131,18 @@ export default function TransactionsPage() {
     fetchTransactions();
   }, []);
 
-  // Categories from transactions
+  // Get Categories from Transactions
   const categories = useMemo(() => {
     return Array.from(
-      new Set(transactions.map((item) => getCategory(item.category))),
+      new Set(transactions.map((item) => getCategory(item.categoryId))),
     ).filter((category) => category !== "Uncategorized");
   }, [transactions]);
 
-  // Search, filter and sort
+  // Search, Filter and Sort
   const filteredTransactions = useMemo(() => {
     let result = [...transactions];
 
+    // Search
     if (search.trim()) {
       const query = search.toLowerCase();
 
@@ -155,34 +150,39 @@ export default function TransactionsPage() {
         return (
           item.title?.toLowerCase().includes(query) ||
           item.description?.toLowerCase().includes(query) ||
-          getCategory(item.category).toLowerCase().includes(query) ||
+          getCategory(item.categoryId).toLowerCase().includes(query) ||
           item.paymentMethod?.toLowerCase().includes(query)
         );
       });
     }
 
+    // Transaction Type
     if (typeFilter !== "all") {
       result = result.filter((item) => item.type === typeFilter);
     }
 
+    // Category
     if (categoryFilter !== "all") {
       result = result.filter(
-        (item) => getCategory(item.category) === categoryFilter,
+        (item) => getCategory(item.categoryId) === categoryFilter,
       );
     }
 
+    // From Date
     if (dateFrom) {
       result = result.filter(
         (item) => new Date(item.date) >= new Date(`${dateFrom}T00:00:00`),
       );
     }
 
+    // To Date
     if (dateTo) {
       result = result.filter(
         (item) => new Date(item.date) <= new Date(`${dateTo}T23:59:59.999`),
       );
     }
 
+    // Sorting
     result.sort((a, b) => {
       switch (sortBy) {
         case "oldest":
@@ -210,20 +210,35 @@ export default function TransactionsPage() {
     sortBy,
   ]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredTransactions.length / PAGE_SIZE);
+  // Clear Filters
+  const clearFilters = () => {
+    setSearch("");
+    setTypeFilter("all");
+    setCategoryFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setSortBy("newest");
+  };
 
-  const paginatedTransactions = filteredTransactions.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
+  // Filter Button Toggle
+  const handleFilterToggle = () => {
+    if (showFilters) {
+      clearFilters();
+    }
 
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, typeFilter, categoryFilter, dateFrom, dateTo, sortBy]);
+    setShowFilters((prev) => !prev);
+  };
 
-  // Delete transaction
+  // Check Active Filters
+  const hasFilters =
+    search !== "" ||
+    typeFilter !== "all" ||
+    categoryFilter !== "all" ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    sortBy !== "newest";
+
+  // Delete Transaction
   const handleDelete = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this transaction?",
@@ -249,22 +264,6 @@ export default function TransactionsPage() {
     }
   };
 
-  const clearFilters = () => {
-    setSearch("");
-    setTypeFilter("all");
-    setCategoryFilter("all");
-    setDateFrom("");
-    setDateTo("");
-    setSortBy("newest");
-  };
-
-  const hasFilters =
-    search !== "" ||
-    typeFilter !== "all" ||
-    categoryFilter !== "all" ||
-    dateFrom !== "" ||
-    dateTo !== "";
-
   return (
     <div className="space-y-7 pb-10">
       {/* Page Header */}
@@ -279,89 +278,86 @@ export default function TransactionsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={fetchTransactions}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-          >
-            <FiRefreshCw size={17} />
-          </button>
-
-          <button
-            onClick={() => router.push("/transactions/add")}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <FiPlus size={19} />
-            Add Transaction
-          </button>
-        </div>
+        <button
+          onClick={() => router.push("/transactions/add")}
+          className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+        >
+          <FiPlus size={19} />
+          Add Transaction
+        </button>
       </div>
 
       {/* Transactions Container */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* Table Header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search */}
-            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        {/* Search and Filter Header */}
+        <div className="border-b border-slate-100 p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {/* Search Input */}
+              <div className="relative w-full sm:w-72">
+                <FiSearch
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  size={18}
+                />
 
-              <input
-                type="text"
-                placeholder="Search transactions..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
-              />
+                <input
+                  type="text"
+                  placeholder="Search transactions..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleFilterToggle}
+                className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${
+                  showFilters || hasFilters
+                    ? "border-indigo-200 bg-indigo-50 text-indigo-600"
+                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                }`}
+                title="Filter transactions"
+              >
+                <FiFilter size={17} />
+                <span className="hidden sm:inline">Filter</span>
+              </button>
             </div>
 
-            {/* Filter Toggle */}
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition ${
-                showFilters || hasFilters
-                  ? "border-blue-200 bg-blue-50 text-blue-600"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <FiFilter size={17} />
-              Filters
-              <FiChevronDown
-                className={`transition ${showFilters ? "rotate-180" : ""}`}
-              />
-            </button>
+            {/* Single Clear Filters Button */}
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex w-fit items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:border-red-200 hover:bg-red-100"
+              >
+                <FiX size={15} />
+                Clear Filters
+              </button>
+            )}
           </div>
-        </div>
-
-        {/* Quick Type Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-4">
-          {[
-            { label: "All", value: "all" },
-            { label: "Income", value: "income" },
-            { label: "Expenses", value: "expense" },
-          ].map((filter) => (
-            <button
-              key={filter.value}
-              onClick={() => setTypeFilter(filter.value)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                typeFilter === filter.value
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {filter.label}
-            </button>
-          ))}
-
-          <span className="ml-auto text-xs text-slate-400">
-            {filteredTransactions.length} results
-          </span>
         </div>
 
         {/* Advanced Filters */}
         {showFilters && (
           <div className="grid grid-cols-1 gap-4 border-b border-slate-100 bg-slate-50/70 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            {/* Transaction Type */}
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-slate-600">
+                Transaction Type
+              </label>
+
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              >
+                <option value="all">All Types</option>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+            </div>
+
             {/* Category */}
             <div>
               <label className="mb-2 block text-xs font-semibold text-slate-600">
@@ -371,7 +367,7 @@ export default function TransactionsPage() {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
                 <option value="all">All Categories</option>
 
@@ -394,7 +390,7 @@ export default function TransactionsPage() {
                 value={dateFrom}
                 max={dateTo || undefined}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               />
             </div>
 
@@ -409,7 +405,7 @@ export default function TransactionsPage() {
                 value={dateTo}
                 min={dateFrom || undefined}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               />
             </div>
 
@@ -422,7 +418,7 @@ export default function TransactionsPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
@@ -430,18 +426,6 @@ export default function TransactionsPage() {
                 <option value="lowest">Lowest Amount</option>
               </select>
             </div>
-
-            {hasFilters && (
-              <div className="sm:col-span-2 xl:col-span-4">
-                <button
-                  onClick={clearFilters}
-                  className="flex items-center gap-2 text-sm font-medium text-red-500 hover:text-red-600"
-                >
-                  <FiX size={16} />
-                  Clear all filters
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -451,20 +435,29 @@ export default function TransactionsPage() {
             <thead className="bg-slate-50">
               <tr>
                 <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  S.N
+                </th>
+
+                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Transaction
                 </th>
+
                 <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Category
                 </th>
+
                 <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Date
                 </th>
+
                 <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Payment Method
                 </th>
+
                 <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Amount
                 </th>
+
                 <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Actions
                 </th>
@@ -474,16 +467,15 @@ export default function TransactionsPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="py-16 text-center text-sm text-slate-400"
-                  >
-                    Loading transactions...
+                  <td colSpan={7} className="py-16">
+                    <div className="flex items-center justify-center">
+                      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600" />
+                    </div>
                   </td>
                 </tr>
               ) : paginatedTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center">
+                  <td colSpan={7} className="py-16 text-center">
                     <div className="flex flex-col items-center">
                       <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                         <FiCreditCard size={25} />
@@ -499,7 +491,7 @@ export default function TransactionsPage() {
 
                       {!hasFilters && (
                         <button
-                          onClick={() => router.push("/transactions/create")}
+                          onClick={() => router.push("/transactions/add")}
                           className="mt-4 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
                         >
                           <FiPlus />
@@ -510,45 +502,34 @@ export default function TransactionsPage() {
                   </td>
                 </tr>
               ) : (
-                paginatedTransactions.map((transaction) => {
+                paginatedTransactions.map((transaction, index) => {
                   const id = getId(transaction);
                   const isIncome = transaction.type === "income";
 
                   return (
                     <tr key={id} className="transition hover:bg-slate-50/80">
+                      {/* Serial Number */}
+                      <td className="px-6 py-4 text-sm text-slate-500">
+                        {index + 1}
+                      </td>
+
                       {/* Transaction */}
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                              isIncome
-                                ? "bg-emerald-50 text-emerald-600"
-                                : "bg-red-50 text-red-500"
-                            }`}
-                          >
-                            {isIncome ? (
-                              <FiArrowDownLeft size={20} />
-                            ) : (
-                              <FiArrowUpRight size={20} />
-                            )}
-                          </div>
+                        <div>
+                          <p className="text-sm font-semibold text-slate-800">
+                            {transaction.title}
+                          </p>
 
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">
-                              {transaction.title}
-                            </p>
-
-                            <p className="mt-1 max-w-[180px] truncate text-xs text-slate-400">
-                              {transaction.description || "No description"}
-                            </p>
-                          </div>
+                          <p className="mt-1 max-w-[180px] truncate text-xs text-slate-400">
+                            {transaction.description || "No description"}
+                          </p>
                         </div>
                       </td>
 
                       {/* Category */}
                       <td className="px-6 py-4">
                         <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
-                          {getCategory(transaction.category)}
+                          {getCategory(transaction.categoryId)}
                         </span>
                       </td>
 
@@ -618,8 +599,8 @@ export default function TransactionsPage() {
         {/* Mobile Transaction Cards */}
         <div className="divide-y divide-slate-100 md:hidden">
           {loading ? (
-            <div className="p-10 text-center text-sm text-slate-400">
-              Loading transactions...
+            <div className="flex items-center justify-center py-16">
+              <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600" />
             </div>
           ) : paginatedTransactions.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-400">
@@ -633,27 +614,13 @@ export default function TransactionsPage() {
               return (
                 <div key={id} className="space-y-3 p-4">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                        isIncome
-                          ? "bg-emerald-50 text-emerald-600"
-                          : "bg-red-50 text-red-500"
-                      }`}
-                    >
-                      {isIncome ? (
-                        <FiArrowDownLeft size={21} />
-                      ) : (
-                        <FiArrowUpRight size={21} />
-                      )}
-                    </div>
-
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-800">
                         {transaction.title}
                       </p>
 
                       <p className="mt-1 text-xs text-slate-400">
-                        {getCategory(transaction.category)} ·{" "}
+                        {getCategory(transaction.categoryId)} ·{" "}
                         {formatDate(transaction.date)}
                       </p>
                     </div>
@@ -706,61 +673,12 @@ export default function TransactionsPage() {
           )}
         </div>
 
-        {/* Pagination */}
         {!loading && filteredTransactions.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row">
-            <p className="text-sm text-slate-500">
-              Showing{" "}
-              <span className="font-semibold text-slate-800">
-                {(currentPage - 1) * PAGE_SIZE + 1}
-                {" - "}
-                {Math.min(currentPage * PAGE_SIZE, filteredTransactions.length)}
-              </span>{" "}
-              of{" "}
-              <span className="font-semibold text-slate-800">
-                {filteredTransactions.length}
-              </span>{" "}
-              transactions
-            </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((page) => page - 1)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Previous page"
-              >
-                <FiChevronLeft size={18} />
-              </button>
-
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .slice(
-                  Math.max(0, currentPage - 2),
-                  Math.min(totalPages, currentPage + 1),
-                )
-                .map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`h-9 min-w-9 rounded-lg px-3 text-sm font-medium transition ${
-                      currentPage === page
-                        ? "bg-blue-600 text-white"
-                        : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {page}
-                  </button>
-                ))}
-
-              <button
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((page) => page + 1)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Next page"
-              >
-                <FiChevronRight size={18} />
-              </button>
-            </div>
+          <div className="border-t border-slate-100 px-5 py-4">
+            <Pagination
+              data={filteredTransactions}
+              onPaginate={setPaginatedTransactions}
+            />
           </div>
         )}
       </div>

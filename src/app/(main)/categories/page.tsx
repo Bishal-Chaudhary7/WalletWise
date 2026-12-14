@@ -26,6 +26,8 @@ type Category = {
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
@@ -41,7 +43,6 @@ export default function CategoriesPage() {
   const [form, setForm] = useState({
     name: "",
     type: "expense" as "income" | "expense",
-    icon: "🏷️",
     description: "",
   });
 
@@ -59,6 +60,7 @@ export default function CategoriesPage() {
           : data.categories || data.data?.categories || data.data || [],
       );
     } catch (error) {
+      console.error("Failed to load categories:", error);
       toast.error("Failed to load categories");
     } finally {
       setLoading(false);
@@ -89,7 +91,6 @@ export default function CategoriesPage() {
     setForm({
       name: category.name,
       type: category.type,
-      icon: category.icon || "🏷️",
       description: category.description || "",
     });
 
@@ -106,10 +107,11 @@ export default function CategoriesPage() {
     }
 
     try {
+      setSubmitting(true);
+
       const payload = {
         name: form.name.trim(),
         type: form.type,
-        icon: form.icon,
         description: form.description,
       };
 
@@ -140,10 +142,11 @@ export default function CategoriesPage() {
         toast.success("Category created successfully");
       }
 
-      setShowModal(false);
-      setEditingCategory(null);
+      closeModal();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Something went wrong");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -172,7 +175,6 @@ export default function CategoriesPage() {
     setForm({
       name: "",
       type: "expense",
-      icon: "🏷️",
       description: "",
     });
   };
@@ -238,27 +240,16 @@ export default function CategoriesPage() {
 
                 {showFilter && (
                   <>
-                    {/* Outside Click */}
                     <div
                       className="fixed inset-0 z-10"
                       onClick={() => setShowFilter(false)}
                     />
 
-                    {/* Dropdown Options */}
                     <div className="absolute right-0 top-full mt-2 w-44 bg-white border border-gray-200 rounded-xl shadow-lg z-20 p-1.5">
                       {[
-                        {
-                          label: "All Categories",
-                          value: "all",
-                        },
-                        {
-                          label: "Income",
-                          value: "income",
-                        },
-                        {
-                          label: "Expense",
-                          value: "expense",
-                        },
+                        { label: "All Categories", value: "all" },
+                        { label: "Income", value: "income" },
+                        { label: "Expense", value: "expense" },
                       ].map((item) => (
                         <button
                           key={item.value}
@@ -297,22 +288,43 @@ export default function CategoriesPage() {
 
         {/* Categories Content */}
         {loading ? (
-          <div className="p-12 text-center text-gray-500">
-            Loading categories...
+          /* Loading State */
+          <div className="flex flex-col items-center justify-center py-16">
+            <div className="w-8 h-8 border-[3px] border-indigo-100 border-t-indigo-600 rounded-full animate-spin" />
+
+            <p className="text-sm text-gray-400 mt-4">Loading categories...</p>
           </div>
         ) : filteredCategories.length === 0 ? (
-          <div className="p-12 text-center">
-            <FiTag className="mx-auto text-gray-300" size={36} />
+          /* Empty State */
+          <div className="flex flex-col items-center justify-center py-16 px-5 text-center">
+            <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mb-4">
+              <FiTag size={24} className="text-gray-400" />
+            </div>
 
-            <p className="font-medium text-gray-700 mt-3">
-              No categories found
+            <h3 className="text-base font-semibold text-gray-800">
+              {categories.length === 0
+                ? "No categories yet"
+                : "No matching categories"}
+            </h3>
+
+            <p className="text-sm text-gray-400 mt-1 max-w-xs">
+              {categories.length === 0
+                ? "Your categories will appear here once you create one."
+                : "Try changing your search or filter to find categories."}
             </p>
 
-            <p className="text-sm text-gray-400 mt-1">
-              Add a category or try a different search.
-            </p>
+            {categories.length === 0 && (
+              <Link
+                href="/categories/add"
+                className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition"
+              >
+                <FiPlus size={16} />
+                Add Category
+              </Link>
+            )}
           </div>
         ) : (
+          /* Category Rows */
           <div className="divide-y divide-gray-100">
             {paginatedCategories.map((category) => (
               <div
@@ -345,6 +357,7 @@ export default function CategoriesPage() {
                   </span>
 
                   <button
+                    type="button"
                     onClick={() => openEditModal(category)}
                     className="p-2 rounded-lg text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 transition"
                     title="Edit category"
@@ -353,6 +366,7 @@ export default function CategoriesPage() {
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleDelete(category._id)}
                     className="p-2 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 transition"
                     title="Delete category"
@@ -374,7 +388,7 @@ export default function CategoriesPage() {
         )}
       </div>
 
-      {/* Add / Edit Modal */}
+      {/* Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl">
@@ -382,15 +396,16 @@ export default function CategoriesPage() {
             <div className="flex items-center justify-between p-5 border-b border-gray-100">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">
-                  {editingCategory ? "Edit Category" : "Add Category"}
+                  Edit Category
                 </h2>
 
                 <p className="text-sm text-gray-500 mt-1">
-                  Enter your category information.
+                  Update your category information.
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={closeModal}
                 className="p-2 hover:bg-gray-100 rounded-lg text-gray-500"
               >
@@ -431,7 +446,6 @@ export default function CategoriesPage() {
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl outline-none focus:border-indigo-500 text-sm bg-white"
                 >
                   <option value="expense">Expense</option>
-
                   <option value="income">Income</option>
                 </select>
               </div>
@@ -461,16 +475,22 @@ export default function CategoriesPage() {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50"
+                  disabled={submitting}
+                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+                  disabled={submitting}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
                 >
-                  {editingCategory ? "Save Changes" : "Create Category"}
+                  {submitting && (
+                    <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  )}
+
+                  {submitting ? "Saving..." : "Save"}
                 </button>
               </div>
             </form>

@@ -10,6 +10,7 @@ import {
   FiDollarSign,
   FiFileText,
   FiTag,
+  FiTrendingDown,
   FiX,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
@@ -159,7 +160,6 @@ export default function CreateTransactionPage() {
       };
 
       const response = await api.post("/transactions", payload);
-
       toast.success(
         response.data?.message || "Transaction added successfully!",
       );
@@ -234,7 +234,7 @@ export default function CreateTransactionPage() {
               }`}
             >
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-100 text-red-600">
-                <FiArrowLeft size={22} />
+                <FiTrendingDown size={21} />
               </div>
 
               <div className="flex-1">
@@ -303,7 +303,7 @@ export default function CreateTransactionPage() {
                   placeholder="e.g. Monthly Salary, Grocery Shopping"
                   required
                   maxLength={100}
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                  className="h-12 w-full rounded-xl border border-slate-200  pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
             </div>
@@ -328,7 +328,7 @@ export default function CreateTransactionPage() {
                   min="0.01"
                   step="0.01"
                   required
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                  className="h-12 w-full rounded-xl border border-slate-200  pl-12 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
             </div>
@@ -348,7 +348,7 @@ export default function CreateTransactionPage() {
                   onChange={handleChange}
                   required
                   disabled={loadingCategories}
-                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-10 text-sm outline-none transition focus:border-blue-500 focus:bg-white disabled:opacity-50"
+                  className="h-12 w-full appearance-none rounded-xl border border-slate-200  pl-11 pr-10 text-sm outline-none transition focus:border-blue-500 focus:bg-white disabled:opacity-50"
                 >
                   <option value="">
                     {loadingCategories
@@ -391,7 +391,7 @@ export default function CreateTransactionPage() {
                   value={form.date}
                   onChange={handleChange}
                   required
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
+                  className="h-12 w-full rounded-xl border border-slate-200  pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
                 />
               </div>
             </div>
@@ -406,7 +406,7 @@ export default function CreateTransactionPage() {
                 name="paymentMethod"
                 value={form.paymentMethod}
                 onChange={handleChange}
-                className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
+                className="h-12 w-full rounded-xl border border-slate-200  px-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
               >
                 <option value="">Select payment method</option>
                 <option value="Cash">Cash</option>
@@ -431,7 +431,7 @@ export default function CreateTransactionPage() {
                 placeholder="Add additional information about this transaction..."
                 rows={4}
                 maxLength={500}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                className="w-full resize-none rounded-xl border border-slate-200  px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
               />
 
               <p className="mt-1 text-right text-xs text-slate-400">
@@ -447,9 +447,8 @@ export default function CreateTransactionPage() {
             type="button"
             onClick={() => router.push("/transactions")}
             disabled={submitting}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-700 disabled:opacity-50"
           >
-            <FiX size={17} />
             Cancel
           </button>
 
@@ -458,8 +457,7 @@ export default function CreateTransactionPage() {
             disabled={submitting || loadingCategories}
             className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FiCheck size={18} />
-            {submitting ? "Saving Transaction..." : "Save Transaction"}
+            {submitting ? "Adding..." : "Add Transaction"}
           </button>
         </div>
       </form>

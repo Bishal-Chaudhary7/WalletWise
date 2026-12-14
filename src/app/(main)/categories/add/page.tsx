@@ -11,6 +11,7 @@ import {
   FiTrendingUp,
   FiTrendingDown,
   FiSave,
+  FiDollarSign,
 } from "react-icons/fi";
 
 export default function CreateCategoryPage() {
@@ -130,7 +131,7 @@ export default function CreateCategoryPage() {
                 }`}
               >
                 <div className="w-11 h-11 rounded-xl bg-green-100 flex items-center justify-center">
-                  <FiTrendingUp className="text-green-600" size={21} />
+                  <FiDollarSign className="text-green-600" size={21} />
                 </div>
 
                 <div className="text-left">
@@ -193,7 +194,6 @@ export default function CreateCategoryPage() {
               disabled={loading}
               className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 text-white font-medium text-sm hover:bg-indigo-700 disabled:opacity-60 transition"
             >
-              <FiSave size={17} />
               {loading ? "adding..." : "Add Category"}
             </button>
           </div>
